@@ -1,48 +1,48 @@
 import {
   $Secret,
+  BuildpackImagePackaging,
   LocalScript,
   RdsEnginePostgres,
   RelationalDatabase,
-  StacktapeImageBuildpackPackaging,
   WebService,
-  defineConfig
+  defineConfig,
 } from 'stacktape';
 
 export default defineConfig(() => {
   const mainDatabase = new RelationalDatabase({
     credentials: {
-      masterUserPassword: $Secret('mainDatabase.password')
+      masterUserPassword: $Secret('mainDatabase.password'),
     },
     engine: new RdsEnginePostgres({
-      version: '18.1',
+      version: '18',
       primaryInstance: {
-        instanceSize: 'db.t3.micro'
-      }
-    })
+        instanceSize: 'db.t3.micro',
+      },
+    }),
   });
   const webService = new WebService({
-    packaging: new StacktapeImageBuildpackPackaging({
-      entryfilePath: './app.py'
+    packaging: new BuildpackImagePackaging({
+      startCommand: 'gunicorn --bind 0.0.0.0:$PORT app:app',
     }),
     resources: {
       cpu: 0.25,
-      memory: 512
+      memory: 512,
     },
     connectTo: [mainDatabase],
     cors: {
-      enabled: true
-    }
+      enabled: true,
+    },
   });
 
   const installUv = new LocalScript({
-    executeCommand: 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+    executeCommand: 'curl -LsSf https://astral.sh/uv/install.sh | sh',
   });
   const installDependencies = new LocalScript({
-    executeCommand: 'uv sync'
+    executeCommand: 'uv sync',
   });
   const migrateDb = new LocalScript({
     executeCommands: ['uv run flask db stamp head', 'uv run flask db migrate', 'uv run flask db upgrade'],
-    connectTo: [mainDatabase]
+    connectTo: [mainDatabase],
   });
 
   return {
@@ -52,17 +52,17 @@ export default defineConfig(() => {
       beforeDeploy: [
         {
           scriptName: 'installUv',
-          skipOnLocal: true
+          skipOnLocal: true,
         },
         {
-          scriptName: 'installDependencies'
-        }
+          scriptName: 'installDependencies',
+        },
       ],
       afterDeploy: [
         {
-          scriptName: 'migrateDb'
-        }
-      ]
-    }
+          scriptName: 'migrateDb',
+        },
+      ],
+    },
   };
 });
